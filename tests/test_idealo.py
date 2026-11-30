@@ -1496,3 +1496,43 @@ class TestSetupStealth:
         profile_path = stealth_root / "idealo-e2e" / "profile.toml"
         assert profile_path.is_file()
         assert secret not in profile_path.read_text(encoding="utf-8")
+
+    def test_install_persists_env_key_even_when_probe_already_ok(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from skills.idealo.scripts import setup_stealth
+
+        secret = "cb_feedfacecafebabe1234567890abcdef"
+        saved_calls: list[tuple[str, bool]] = []
+        fake_lic_mod = SimpleNamespace(
+            save_license_key=lambda key, overwrite=False: saved_calls.append((key, overwrite)) or True
+        )
+        monkeypatch.setitem(sys.modules, "cloakbrowser.license", fake_lic_mod)
+        monkeypatch.setenv("CLOAKBROWSER_LICENSE_KEY", secret)
+
+        stealth_root = tmp_path / "stealth"
+        stealth_browser.ensure_identity(identity="idealo-ok", stealth_root=stealth_root)
+
+        monkeypatch.setattr(
+            setup_stealth,
+            "_cloakbrowser_info",
+            lambda quick=False: (
+                {
+                    "license": {"tier": "free"},
+                    "binary": {"installed": True, "version": "156.0.8078.47.8", "path": "/opt/cb"},
+                    "launch": {"tested": True, "ok": True, "version": "156.0.8078.47.8"},
+                    "modules": {"geoip2": True},
+                },
+                "",
+            ),
+        )
+        monkeypatch.setattr(setup_stealth.metadata, "version", lambda name: "0.7.3")
+        monkeypatch.setattr(setup_stealth.platform, "system", lambda: "Linux")
+
+        rc = setup_stealth.main(
+            ["--install", "--identity", "idealo-ok", "--stealth-root", str(stealth_root)]
+        )
+        out = capsys.readouterr().out
+        assert rc == 0
+        assert saved_calls == [(secret, False)]
+        assert secret not in out

@@ -273,7 +273,8 @@ def install_missing(
             _emit("cloakbrowser_pkg", "FAIL", _last_line(proc.stderr or proc.stdout, "pip install failed"))
             return
 
-    if states.get("license") in ("MISSING", "FAIL") or force_key:
+    has_env_key = bool(os.environ.get("CLOAKBROWSER_LICENSE_KEY", "").strip())
+    if states.get("license") in ("MISSING", "FAIL") or has_env_key or force_key:
         ok_key, msg_key = _save_env_license_key(force_key=force_key)
         if ok_key:
             _emit("license", "OK", msg_key)
@@ -349,7 +350,8 @@ def main(argv: list[str] | None = None) -> int:
         quick=args.quick,
     )
 
-    if args.install and (not ok or args.force_key):
+    has_env_key = bool(os.environ.get("CLOAKBROWSER_LICENSE_KEY", "").strip())
+    if args.install and (not ok or args.force_key or has_env_key):
         install_missing(
             rows,
             identity=args.identity,
