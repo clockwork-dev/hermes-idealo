@@ -1065,6 +1065,7 @@ class TestPluginManifestAndRegistration:
             "requests>=2.31,<3",
             "beautifulsoup4>=4.12,<5",
             "fake-useragent>=1.4,<3",
+            "cloakbrowser[geoip]>=0.7,<1",
         ]
         opt_env = {entry["name"]: entry for entry in manifest["optional_env"]}
         assert set(opt_env.keys()) == {
@@ -1088,6 +1089,9 @@ class TestPluginManifestAndRegistration:
         assert "dev" in pyproject["project"]["optional-dependencies"]
         assert (REPO_ROOT / "skills" / "idealo" / "SKILL.md").is_file()
         assert (REPO_ROOT / "skills" / "idealo" / "requirements.txt").is_file()
+        assert (REPO_ROOT / "skills" / "idealo" / "scripts" / "setup_stealth.py").is_file()
+        assert (REPO_ROOT / "scripts" / "install_e2e.sh").is_file()
+        assert b"\r\n" not in (REPO_ROOT / "scripts" / "install_e2e.sh").read_bytes()
         assert (REPO_ROOT / "README.md").is_file()
 
     @pytest.mark.parametrize("as_hermes_package", [True, False])
@@ -1367,3 +1371,128 @@ class TestCliSmoke:
         assert p2.stderr == ""
         assert "580,00 €" in p2.stdout
         assert "🎯 Zielpreis erreicht" in p2.stdout
+
+
+class TestSetupStealth:
+    """Unit tests for skills/idealo/scripts/setup_stealth.py."""
+
+    def test_evaluate_ok_and_failure_states(self, tmp_path: Path) -> None:
+        from skills.idealo.scripts import setup_stealth
+
+        good_diag = {
+            "license": {"tier": "free"},
+            "binary": {"installed": True, "version": "156.0.8078.47.7", "path": "/opt/cb/chrome"},
+            "launch": {"tested": True, "ok": True, "version": "156.0.8078.47.7"},
+            "modules": {"geoip2": True},
+        }
+        rows, ok = setup_stealth.evaluate(
+            py_version=(3, 14),
+            pkg_version="0.7.3",
+            diag=good_diag,
+            info_error="",
+            identity_state="OK",
+            identity_detail="idealo-default",
+            system_name="Linux",
+        )
+        assert ok is True
+        assert all(r["state"] == "OK" for r in rows)
+
+        # Missing license key or binary must fail probe
+        no_key_diag = {
+            "license": {"tier": "none"},
+            "binary": {"installed": False, "version": None, "path": None},
+            "launch": {"tested": False, "reason": "binary not installed"},
+            "modules": {"geoip2": True},
+        }
+        rows_fail, ok_fail = setup_stealth.evaluate(
+            py_version=(3, 14),
+            pkg_version="0.7.3",
+            diag=no_key_diag,
+            info_error="",
+            identity_state="MISSING",
+            identity_detail="missing",
+            system_name="Linux",
+        )
+        assert ok_fail is False
+        states = {r["component"]: r["state"] for r in rows_fail}
+        assert states["license"] == "MISSING"
+        assert states["binary"] == "MISSING"
+        assert states["identity"] == "MISSING"
+
+        # Windows cloakbrowser 0.7.3 skips launch to save seat -> WARN (not FAIL) when binary is installed
+        win_diag = {
+            "license": {"tier": "free"},
+            "binary": {"installed": True, "version": "156.0.8078.47.7", "path": "C:\\cb\\chrome.exe"},
+            "launch": {"tested": False, "reason": "not launched on Windows (it would take a license seat)"},
+            "modules": {"geoip2": True},
+        }
+        rows_win, ok_win = setup_stealth.evaluate(
+            py_version=(3, 11),
+            pkg_version="0.7.3",
+            diag=win_diag,
+            info_error="",
+            identity_state="OK",
+            identity_detail="idealo-default",
+            system_name="Windows",
+        )
+        assert ok_win is True
+        assert {r["component"]: r["state"] for r in rows_win}["launch"] == "WARN"
+
+    def test_install_saves_env_key_without_leaking_and_creates_identity(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from skills.idealo.scripts import setup_stealth
+
+        secret = "cb_deadbeefcafebabe1234567890abcdef"
+        saved_calls: list[tuple[str, bool]] = []
+        fake_lic_mod = SimpleNamespace(
+            save_license_key=lambda key, overwrite=False: saved_calls.append((key, overwrite)) or True
+        )
+        monkeypatch.setitem(sys.modules, "cloakbrowser.license", fake_lic_mod)
+        monkeypatch.setenv("CLOAKBROWSER_LICENSE_KEY", secret)
+
+        state = {"installed": False}
+
+        def fake_info(quick: bool = False):
+            if not state["installed"]:
+                return (
+                    {
+                        "license": {"tier": "none"},
+                        "binary": {"installed": False, "version": None, "path": None},
+                        "launch": {"tested": False, "reason": "binary not installed"},
+                        "modules": {"geoip2": True},
+                    },
+                    "",
+                )
+            return (
+                {
+                    "license": {"tier": "free"},
+                    "binary": {"installed": True, "version": "156.0.8078.47.7", "path": "/opt/cb"},
+                    "launch": {"tested": True, "ok": True, "version": "156.0.8078.47.7"},
+                    "modules": {"geoip2": True},
+                },
+                "",
+            )
+
+        def fake_run(cmd: list[str], timeout: int):
+            if cmd[-2:] == ["cloakbrowser", "install"]:
+                state["installed"] = True
+            return subprocess.CompletedProcess(cmd, 0, "ok", "")
+
+        monkeypatch.setattr(setup_stealth, "_cloakbrowser_info", fake_info)
+        monkeypatch.setattr(setup_stealth, "_run", fake_run)
+        monkeypatch.setattr(setup_stealth.metadata, "version", lambda name: "0.7.3")
+        monkeypatch.setattr(setup_stealth.platform, "system", lambda: "Linux")
+
+        stealth_root = tmp_path / "stealth"
+        rc = setup_stealth.main(
+            ["--install", "--identity", "idealo-e2e", "--stealth-root", str(stealth_root)]
+        )
+        out = capsys.readouterr().out
+        assert rc == 0
+        assert "RESULT: ok" in out
+        assert saved_calls == [(secret, False)]
+        assert secret not in out
+        profile_path = stealth_root / "idealo-e2e" / "profile.toml"
+        assert profile_path.is_file()
+        assert secret not in profile_path.read_text(encoding="utf-8")

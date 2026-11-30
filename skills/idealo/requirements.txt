@@ -1,7 +1,7 @@
-# Core lightweight cross-platform dependencies
+# Core + stealth CloakBrowser dependencies
 requests>=2.31,<3
 beautifulsoup4>=4.12,<5
 fake-useragent>=1.4,<3
+cloakbrowser[geoip]>=0.7,<1
 
-# Optional CloakBrowser stealth mode: cloakbrowser[geoip]>=0.7,<1
-# Optional Playwright browser fallback: playwright>=1.49,<2
+# Optional plain Playwright browser fallback: playwright>=1.49,<2

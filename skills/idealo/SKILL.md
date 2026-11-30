@@ -60,7 +60,8 @@ If neither `hermes`, `${HERMES_SKILL_DIR}/.venv`, nor global packages are presen
 
 `idealo.de` frequently blocks plain datacenter/HTTP requests with HTTP 403 or Akamai error pages (`Sorry! Something has gone wrong`). When plain HTTP is blocked, `fetch_mode="auto"` automatically falls back to CloakBrowser stealth mode (`cloakbrowser[geoip]>=0.7,<1`) if installed, or Playwright (`playwright>=1.49,<2`) otherwise.
 
-- **Install optional stealth dependency**: `pip install "cloakbrowser[geoip]>=0.7,<1"` (or `pip install -e ".[stealth]"` from the plugin repo).
+- **Included stealth dependency**: `cloakbrowser[geoip]>=0.7,<1` is installed automatically with the plugin (or via `pip install -e ".[stealth]"`).
+- **One-step stealth setup**: Run `"$PY" "${HERMES_SKILL_DIR}/scripts/setup_stealth.py" --install` (and `--install-system-deps` on Linux if Chromium shared libraries are missing) to save `CLOAKBROWSER_LICENSE_KEY` from the environment, download the patched binary, and initialize the pinned `idealo-default` profile.
 - **Licence authentication**: Run `cloakbrowser login` once, or export `CLOAKBROWSER_LICENSE_KEY` in the runtime environment. **Never write `CLOAKBROWSER_LICENSE_KEY` or `STEALTH_PROXY_PASSWORD` into any repo file or `profile.toml`.**
 - **Single-session licence limit**: The free CloakBrowser tier allows **only 1 concurrent browser session**. `stealth_browser.py` enforces a single-writer `.lock` per identity and always closes the browser context in `finally:`.
 - **Pinned identity**: Identities live under `IDEALO_STEALTH_DIR` (or `$HERMES_HOME/plugin-data/idealo/stealth/<identity>/`) with a pinned non-zero 32-bit `--fingerprint=<seed>` in `profile.toml` (`locale = "de-DE"`, `timezone = "Europe/Berlin"`, `humanize = true`, `human_preset = "careful"`).

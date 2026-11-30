@@ -12,26 +12,35 @@ A [Hermes Agent](https://github.com/NousResearch/hermes-agent) **native plugin a
 
 ## Installation
 
+### One-Command End-to-End Setup (Linux / Hermes Server)
+
+```bash
+export CLOAKBROWSER_LICENSE_KEY="<your-key>"
+curl -fsSL https://raw.githubusercontent.com/clockwork-dev/hermes-idealo/main/scripts/install_e2e.sh | bash
+```
+
+This installs and enables `clockwork-dev/hermes-idealo` with `cloakbrowser[geoip]`, installs Linux Chromium system libraries (`playwright install-deps chromium`), saves the CloakBrowser key outside the repo (`~/.cloakbrowser/license.key`), downloads the patched browser binary, initializes a pinned `de-DE` / `Europe/Berlin` identity via [`setup_stealth.py`](skills/idealo/scripts/setup_stealth.py), runs `hermes plugins doctor idealo --ci`, reloads `hermes-gateway.service` if active, and runs a live stealth smoke test.
+
 ### Recommended: Hermes Native Plugin
 
 ```bash
-# Install from a local clone
-hermes plugins install "file:///path/to/hermes-idealo" --enable --yes-deps
+# Install from GitHub or a local clone
+hermes plugins install clockwork-dev/hermes-idealo --enable --yes-deps
+
+# Initialize CloakBrowser binary + pinned stealth identity
+python skills/idealo/scripts/setup_stealth.py --install --identity idealo-default
 
 # Verify plugin registration
 hermes plugins list
-hermes plugins doctor idealo
+hermes plugins doctor idealo --ci
 ```
 
-### Optional Stealth & Browser Dependencies
+### Browser Dependencies
 
-Plain HTTP requests to `idealo.de` may be blocked depending on your IP range. Install optional browser support when needed:
+Plain HTTP requests to `idealo.de` may be blocked depending on your IP range. `cloakbrowser[geoip]` is included in the default plugin dependencies; plain Playwright Chromium is also available as an optional fallback:
 
 ```bash
-# Recommended stealth fallback (CloakBrowser + GeoIP)
-pip install -e ".[stealth]"
-
-# Standard Playwright Chromium fallback
+# Standard Playwright Chromium fallback (optional)
 pip install -e ".[browser]"
 playwright install chromium --only-shell
 ```

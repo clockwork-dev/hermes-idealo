@@ -14,6 +14,7 @@ pip_dependencies:
   - "requests>=2.31,<3"
   - "beautifulsoup4>=4.12,<5"
   - "fake-useragent>=1.4,<3"
+  - "cloakbrowser[geoip]>=0.7,<1"
 optional_env:
   - name: IDEALO_DB_PATH
     description: "Optional override path for the monitor SQLite price tracker database"
