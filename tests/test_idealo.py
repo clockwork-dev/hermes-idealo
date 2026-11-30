@@ -1511,7 +1511,7 @@ class TestSetupStealth:
         monkeypatch.setenv("CLOAKBROWSER_LICENSE_KEY", secret)
 
         stealth_root = tmp_path / "stealth"
-        stealth_browser.ensure_identity(identity="idealo-ok", stealth_root=stealth_root)
+        setup_stealth.stealth_browser.ensure_identity(identity="idealo-ok", stealth_root=stealth_root)
 
         monkeypatch.setattr(
             setup_stealth,
