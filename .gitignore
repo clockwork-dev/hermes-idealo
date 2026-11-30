@@ -1,0 +1,13 @@
+.venv/
+venv/
+.stealth/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/
+*.db
+*.sqlite*
+.DS_Store
+build/
+dist/
+*.egg-info/

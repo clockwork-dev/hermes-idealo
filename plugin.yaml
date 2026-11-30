@@ -1,0 +1,44 @@
+manifest_version: 2
+name: idealo
+version: "1.0.0"
+description: "Search products, compare merchant offers, and track prices on idealo.de (Germany) with SQLite price-drop alerting and a bundled skill."
+kind: standalone
+author: "Hermes Idealo Contributors"
+license: MIT
+requires_hermes: ">=0.20.0"
+provides_tools:
+  - idealo_search
+  - idealo_offers
+  - idealo_monitor
+pip_dependencies:
+  - "requests>=2.31,<3"
+  - "beautifulsoup4>=4.12,<5"
+  - "fake-useragent>=1.4,<3"
+optional_env:
+  - name: IDEALO_DB_PATH
+    description: "Optional override path for the monitor SQLite price tracker database"
+    password: false
+  - name: IDEALO_FETCH_MODE
+    description: "Optional default fetch mode override ('auto', 'stealth', 'http', or 'browser')"
+    password: false
+  - name: IDEALO_STEALTH_IDENTITY
+    description: "Optional default CloakBrowser stealth identity name (kebab-case, default: 'idealo-default')"
+    password: false
+  - name: IDEALO_STEALTH_DIR
+    description: "Optional root directory for CloakBrowser persistent identity profiles"
+    password: false
+  - name: CLOAKBROWSER_LICENSE_KEY
+    description: "Optional CloakBrowser licence key for stealth fetch mode (alternative to 'cloakbrowser login')"
+    password: true
+  - name: STEALTH_PROXY_PASSWORD
+    description: "Optional proxy password for a CloakBrowser identity configured with a proxy in profile.toml"
+    password: true
+  - name: BROWSER_CDP_URL
+    description: "Optional Chromium DevTools CDP URL for browser fetch mode"
+    password: false
+  - name: BROWSER_DISABLE_RESOURCE_BLOCKING
+    description: "Set to 1 to disable Playwright image/media/font/ad-tech request blocking"
+    password: false
+  - name: BROWSER_EXECUTABLE_PATH
+    description: "Optional path to a Chromium/Chrome executable for Playwright browser fallback"
+    password: false
