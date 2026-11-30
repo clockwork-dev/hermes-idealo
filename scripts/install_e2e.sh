@@ -226,7 +226,7 @@ parsed_offers = api.parse_product_offers(offers_html, limit=5)
 assert parsed_offers["offer_count"] == 5 and len(parsed_offers["offers"]) == 5
 
 try:
-    api.parse_search_results(blocked_html)
+    api.search_products('rtx 4070', html_override=blocked_html)
     raise AssertionError("blocked_page.html should raise IdealoBlockedError")
 except api.IdealoBlockedError as exc:
     assert exc.reference_id == "0.00000000.0000000000.0000000"
