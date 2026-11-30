@@ -14,7 +14,7 @@ Usage: install_e2e.sh [options]
 
 End-to-end installer and verifier for the hermes-idealo Hermes Agent plugin:
   1. Installs/enables the plugin and its Python deps (including cloakbrowser[geoip])
-  2. Installs Linux Chromium system libraries (when root/sudo on Linux)
+  2. Installs Linux Chromium system libraries (when run as root on Linux)
   3. Saves CLOAKBROWSER_LICENSE_KEY (if exported), downloads CloakBrowser binary,
      and initializes a pinned de-DE / Europe/Berlin stealth identity
   4. Runs 'hermes plugins doctor idealo --ci'
@@ -106,11 +106,7 @@ run_as_hermes() {
 echo "==> Target Hermes user: $HERMES_USER (HERMES_HOME=$HERMES_HOME_DIR)"
 
 echo "==> [1/6] Installing & enabling plugin '$REPO' via Hermes CLI..."
-if [[ -d "$HERMES_HOME_DIR/plugins/idealo" ]]; then
-  run_as_hermes hermes plugins install "$REPO" --force --yes-deps --enable
-else
-  run_as_hermes hermes plugins install "$REPO" --yes-deps --enable
-fi
+run_as_hermes hermes plugins install "$REPO" --force --yes-deps --enable
 
 PLUGIN_DIR="$HERMES_HOME_DIR/plugins/idealo"
 if [[ ! -f "$PLUGIN_DIR/__init__.py" ]]; then
@@ -152,10 +148,8 @@ if [[ "$SKIP_SYSTEM_DEPS" -eq 0 && "$(uname -s)" == "Linux" ]]; then
   echo "==> [3/6] Installing Linux Chromium system dependencies..."
   if [[ "$(id -u)" -eq 0 ]]; then
     "$HERMES_PY" -m playwright install-deps chromium
-  elif command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
-    sudo -n "$HERMES_PY" -m playwright install-deps chromium
   else
-    echo "WARN: not root and passwordless sudo unavailable; skipping playwright install-deps." >&2
+    echo "INFO: not running as root; skipping playwright install-deps (run '$HERMES_PY -m playwright install-deps chromium' as root if Chromium libs are missing)." >&2
   fi
 else
   echo "==> [3/6] Skipping Linux system deps step."

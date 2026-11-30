@@ -7,7 +7,6 @@ import argparse
 import json
 import os
 import platform
-import shutil
 import subprocess
 import sys
 from importlib import metadata
@@ -250,10 +249,7 @@ def install_system_deps() -> tuple[bool, str]:
     cmd = [sys.executable, "-m", "playwright", "install-deps", "chromium"]
     geteuid = getattr(os, "geteuid", None)
     if callable(geteuid) and geteuid() != 0:
-        sudo = shutil.which("sudo")
-        if not sudo:
-            return False, "root privileges or sudo required for 'playwright install-deps chromium'"
-        cmd = [sudo, "-n", *cmd]
+        return False, "root privileges required for 'playwright install-deps chromium'"
 
     proc = _run(cmd, SYSDEPS_TIMEOUT_SECONDS)
     if proc.returncode != 0:
