@@ -839,7 +839,18 @@ class TestStealthBrowser:
             with pytest.raises(sb.StealthBrowserError):
                 with sb.profile_lock(lock_file):
                     pass
-        assert not lock_file.exists()
+
+        try:
+            import fcntl  # type: ignore[import-not-found]
+        except ImportError:
+            fcntl = None
+
+        if fcntl is None:
+            assert not lock_file.exists()
+        else:
+            # POSIX fcntl keeps the inode and releases the advisory flock cleanly.
+            with sb.profile_lock(lock_file):
+                assert int(lock_file.read_text(encoding="utf-8").strip()) == os.getpid()
 
         # Stale dead PID lock is cleaned up on Windows / non-fcntl fallback
         lock_file.parent.mkdir(parents=True, exist_ok=True)
